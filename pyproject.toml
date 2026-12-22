@@ -18,7 +18,7 @@ classifiers = [
     "Topic :: Multimedia :: Sound/Audio :: Speech",
 ]
 dependencies = [
-    "ovos-plugin-manager>=2.1.0,<3.0.0",
+    "ovos-plugin-manager>=2.1.0",
     "ovos-utils>=0.3.0,<1.0.0",
     "soundfile",
     # The OmniVoice runtime — required to synthesize. torch/torchaudio come from
