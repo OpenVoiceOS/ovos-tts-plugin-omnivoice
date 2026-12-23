@@ -1,130 +1,137 @@
-# Docker / OVOS TTS Server
+# Docker
 
-The plugin ships an image that runs it as an
-[`ovos-tts-server`](https://github.com/OpenVoiceOS/ovos-tts-server), with the
-OmniVoice runtime (CPU torch) and the server preinstalled. The multi-GB OmniVoice
-model downloads on first use into the mounted cache volume, so the image stays
-lean and the model is fetched only once.
+<!-- agent-hint
+covers: container images, tags, run commands, model volume, AMD ROCm GPU image
+source: Dockerfile, Dockerfile.rocm, docker-compose.yml, docker-compose.gpu.yml, .github/workflows/docker.yml
+generated: no
+verify: python3 docs/check_examples.py
+see: server.md
+-->
 
-## Quick start
+This page tells you how to run the plugin as an [ovos-tts-server](server.md) container.
+
+## Images
+
+`.github/workflows/docker.yml` builds the images and pushes them to `ghcr.io/openvoiceos/ovos-tts-plugin-omnivoice`.
+
+| Trigger | CPU tag | ROCm tag |
+|---|---|---|
+| Push to `dev` | `dev` | `dev-rocm` |
+| Push to `master` | `latest` | `latest-rocm` |
+| Push of a version git tag | the git tag | the git tag with `-rocm` |
+
+Each pushed build also has a tag `sha-<commit>`, with `-rocm` for the ROCm image.
+The `latest` tag comes only from the `master` branch.
+The examples use `dev`, which follows the `dev` branch.
+
+## What is in an image
+
+| Part | Content |
+|---|---|
+| Base | `python:3.11-slim` |
+| System packages | `libsndfile1`, `git`, `build-essential` |
+| Python packages | the plugin from the checkout, `ovos-tts-server`, `torch` and `torchaudio` |
+| User | `ovos` (uid 1000) |
+| Port | `9666` |
+| Command | `ovos-tts-server --engine ovos-tts-plugin-omnivoice --cache` |
+
+The image does not hold the model. The model is several GB and downloads on first use.
+Mount a volume on `/home/ovos/.cache` to keep it.
+
+## Run the CPU image
+
+The server runs as the user `ovos`, and the `Dockerfile` does not create `/home/ovos/.cache`.
+Give the volume to that user before the first start:
+
+```bash
+docker run --rm --user root --entrypoint chown \
+  -v omnivoice-cache:/home/ovos/.cache \
+  ghcr.io/openvoiceos/ovos-tts-plugin-omnivoice:dev -R ovos:ovos /home/ovos/.cache
+```
+
+Then start the server:
 
 ```bash
 docker run -p 9666:9666 -v omnivoice-cache:/home/ovos/.cache \
-  ghcr.io/openvoiceos/ovos-tts-plugin-omnivoice:latest
+  ghcr.io/openvoiceos/ovos-tts-plugin-omnivoice:dev
 ```
 
-or with the bundled compose file:
+[TTS server](server.md#request-audio) shows the requests.
 
-```bash
-docker compose up -d
-```
-
-Then synthesize:
-
-```bash
-curl "http://localhost:9666/synthesize/%D9%85%D8%B1%D8%AD%D8%A8%D8%A7?lang=ar-SA" --output hello.wav
-# status check
-curl http://localhost:9666/status
-```
-
-## What's in the image
-
-| | |
-|---|---|
-| Base | `python:3.11-slim` |
-| System | `libsndfile1` |
-| Python | `ovos-tts-plugin-omnivoice` (OmniVoice + CPU torch/torchaudio built in) + `ovos-tts-server` |
-| Model | downloaded on first use into `/home/ovos/.cache` (persist via a volume) |
-| Port | `9666` |
-
-## Configuration
-
-The language/voice comes from `mycroft.conf`. Mount one into the container to pick
-an Arabic variety (or any of OmniVoice's 600+ languages):
-
-```json
-{
-  "tts": {
-    "ovos-tts-plugin-omnivoice": {
-      "lang": "ar-SA"
-    }
-  }
-}
-```
+To select the language and the voice, mount a [`mycroft.conf`](server.md#configuration):
 
 ```bash
 docker run -p 9666:9666 \
   -v omnivoice-cache:/home/ovos/.cache \
-  -v ./mycroft.conf:/home/ovos/.config/mycroft/mycroft.conf:ro \
-  ghcr.io/openvoiceos/ovos-tts-plugin-omnivoice:latest
+  -v "$PWD/mycroft.conf:/home/ovos/.config/mycroft/mycroft.conf:ro" \
+  ghcr.io/openvoiceos/ovos-tts-plugin-omnivoice:dev
 ```
 
-The published image is built and pushed to GHCR by `.github/workflows/docker.yml`
-on every push to `dev` (tag `dev`) and `master` (tag `latest`), plus per-tag
-releases.
+## Docker Compose
 
-## GPU (AMD ROCm)
-
-A second image variant runs synthesis on an **AMD Radeon GPU**. It is identical
-to the CPU image except torch/torchaudio come from PyTorch's ROCm index. Because
-torch-ROCm reports itself through the CUDA API, the plugin's device
-auto-detection picks the GPU (float16) with no extra config — `get_tts` runs on
-`cuda:0`.
-
-The workflow publishes it alongside the CPU image with a **`-rocm` suffix**:
-`…:dev-rocm`, `…:latest-rocm`, and `…:<version>-rocm`.
-
-The GPU must be passed into the container, and (for cards not on torch-ROCm's
-official gfx list) masqueraded via `HSA_OVERRIDE_GFX_VERSION`. The bundled
-`docker-compose.gpu.yml` override does all of this:
+`docker-compose.yml` names the `latest` tag.
+To build the image from your checkout, uncomment `build: .` in that file.
+Then give the Compose volume to the `ovos` user, and start the service:
 
 ```bash
+docker compose build
+docker compose run --rm --user root --entrypoint chown omnivoice-tts -R ovos:ovos /home/ovos/.cache
+docker compose up -d
+```
+
+The service restarts unless you stop it. Its health check calls `/status`.
+
+## Run on an AMD GPU
+
+The ROCm image takes `torch` and `torchaudio` from the ROCm index of PyTorch.
+ROCm builds of `torch` report the GPU through the CUDA API, so the plugin selects the GPU and `float16`.
+
+`docker-compose.gpu.yml` uses the `dev-rocm` tag and passes the GPU to the container.
+Give the Compose volume to the `ovos` user, then start the service:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml run --rm --user root \
+  --entrypoint chown omnivoice-tts -R ovos:ovos /home/ovos/.cache
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
 ```
 
-Equivalent `docker run`:
+It passes the `video` and `render` groups by name.
+Replace the names with the numeric group IDs of your host when they differ.
+The same settings for `docker run`:
 
 ```bash
 docker run -p 9666:9666 \
   --device /dev/kfd --device /dev/dri \
   --group-add "$(getent group render | cut -d: -f3)" \
-  --group-add "$(getent group video  | cut -d: -f3)" \
+  --group-add "$(getent group video | cut -d: -f3)" \
   --security-opt seccomp=unconfined --ipc host \
   -e HSA_OVERRIDE_GFX_VERSION=11.0.0 \
   -v omnivoice-cache:/home/ovos/.cache \
   ghcr.io/openvoiceos/ovos-tts-plugin-omnivoice:dev-rocm
 ```
 
-| | |
-|---|---|
-| Base | `python:3.11-slim` + torch/torchaudio from `…/whl/rocm6.2` |
-| Devices | `/dev/kfd`, `/dev/dri` (host `render`/`video` groups) |
-| Env | `HSA_OVERRIDE_GFX_VERSION` for unlisted gfx targets |
-| Tags | `dev-rocm`, `latest-rocm`, `<version>-rocm` |
+### HSA_OVERRIDE_GFX_VERSION
 
-### `HSA_OVERRIDE_GFX_VERSION`
+ROCm builds of `torch` hold kernels only for some GPU targets.
+The value `11.0.0` makes a card present itself as `gfx1100`.
+The compose file sets it for the RX 7600 (`gfx1102`).
+Change it to match your card, or remove it for a card that ROCm supports.
 
-torch-ROCm ships kernels only for a fixed set of gfx targets. A card outside
-that set (e.g. the RX 7600 / Navi 33 / **gfx1102**) must masquerade as a
-supported one — `11.0.0` makes it present as gfx1100 (Navi 31), which is
-shipped. Set it to match your card, or drop it entirely for a natively-supported
-GPU. Verify the GPU was actually selected:
+To check that `torch` sees the GPU:
 
 ```bash
 docker exec <container> python -c \
   "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
-# True Radeon RX 7600
 ```
 
-To build the ROCm image locally instead of pulling it, uncomment the `build:`
-block in `docker-compose.gpu.yml`, or:
+### Build the ROCm image
 
 ```bash
 docker build -f Dockerfile.rocm -t ovos-tts-plugin-omnivoice:rocm .
 ```
 
-Adjust the ROCm wheel index with `--build-arg ROCM_INDEX=rocm6.3` if a different
-ROCm build matches your host driver better.
+The build argument `ROCM_INDEX` selects the wheel index. Its default is `rocm6.2`.
+For another build, add `--build-arg ROCM_INDEX=rocm6.3`.
 
 ---
-[Home](../README.md)
+[← Prev](server.md) · [Home](index.md)
