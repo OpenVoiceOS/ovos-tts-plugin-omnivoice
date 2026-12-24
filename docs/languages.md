@@ -18,7 +18,7 @@ The plugin changes the tag to lower case and changes `_` to `-`. Then:
 2. Else, a primary sub-tag in the map gives the `language_id` of that sub-tag. For example, `ar-ZZ` gives `arb`.
 3. Else, the model receives the primary sub-tag. For example, `nl-NL` gives `nl`.
 
-An empty tag gives no language.
+A request with an empty tag uses the configured `lang`.
 For step 3, the model decides whether it knows the code.
 
 ## Leader languages

@@ -20,7 +20,7 @@ OmniVoice has no fixed list of speakers. The plugin selects a voice in one of th
 
 ## Install
 
-The package has only pre-release versions on PyPI, so the command needs `--prerelease=allow`:
+PyPI has only pre-release versions of the package, so the command allows pre-releases:
 
 ```bash
 uv pip install --prerelease=allow ovos-tts-plugin-omnivoice
@@ -49,6 +49,8 @@ uv pip install --prerelease=allow ovos-tts-plugin-omnivoice
 | CPU | `https://download.pytorch.org/whl/cpu` |
 | AMD GPU (ROCm) | `https://download.pytorch.org/whl/rocm6.2` |
 | NVIDIA GPU (CUDA 12.8) | `https://download.pytorch.org/whl/cu128` |
+
+If the `rocm6.2` index has no `torch` wheel for your Python version, use `https://download.pytorch.org/whl/rocm6.3`.
 
 If `torch` is installed, add `--reinstall-package torch --reinstall-package torchaudio` to the first command.
 
@@ -85,7 +87,7 @@ Keys that the OVOS base class reads:
 
 | Key | Default | Effect |
 |---|---|---|
-| `lang` | session language | Language for a request that carries no language. |
+| `lang` | `lang` of the `tts` section, else the top-level `lang` | Language for a request that carries no language. |
 | `voice` | `default` | `female`, `male` or `auto`. Any other value gives the auto voice. |
 | `enable_cache` | `true` | `false` synthesizes each request, also a repeated one. |
 

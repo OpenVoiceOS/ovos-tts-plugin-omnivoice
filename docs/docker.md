@@ -69,8 +69,11 @@ docker run -p 9666:9666 \
 
 ## Docker Compose
 
-`docker-compose.yml` names the `latest` tag.
-To build the image from your checkout, uncomment `build: .` in that file.
+`docker-compose.yml` names the `latest` tag. Before you start, do one of these steps:
+
+- To use the image of the `dev` branch, change the tag to `dev`. Then omit the `docker compose build` command.
+- To build the image from your checkout, uncomment `build: .` in that file.
+
 Then give the Compose volume to the `ovos` user, and start the service:
 
 ```bash
@@ -87,6 +90,11 @@ The ROCm image takes `torch` and `torchaudio` from the ROCm index of PyTorch.
 ROCm builds of `torch` report the GPU through the CUDA API, so the plugin selects the GPU and `float16`.
 
 `docker-compose.gpu.yml` uses the `dev-rocm` tag and passes the GPU to the container.
+
+That file names the `video` and `render` groups. Docker looks up these names in the image, not on the host.
+Before you start, replace both names in `group_add` with the numeric group IDs from your host.
+`getent group video render` shows the IDs.
+
 Give the Compose volume to the `ovos` user, then start the service:
 
 ```bash
@@ -95,8 +103,6 @@ docker compose -f docker-compose.yml -f docker-compose.gpu.yml run --rm --user r
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
 ```
 
-It passes the `video` and `render` groups by name.
-Replace the names with the numeric group IDs of your host when they differ.
 The same settings for `docker run`:
 
 ```bash

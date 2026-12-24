@@ -103,8 +103,10 @@ That description also prohibits voice cloning without authorization, and voice i
 `ovos-plugin-manager` caches the audio of each sentence that OVOS or the [TTS server](server.md) asks for.
 The cache key holds the plugin, the voice, the language and the sentence.
 It does not hold `model`, `num_step`, `speed`, `instruct`, `ref_audio` or `ref_text`.
+For a server request without `lang`, the key holds the top-level `lang` of `mycroft.conf`, not the `lang` key of the plugin.
 
 After a change to one of those keys, a cached sentence can play with the earlier settings.
+For a server request without `lang`, this is also true after a change to the plugin `lang` key or to `--lang`.
 To prevent this, set `enable_cache` to `false`.
 
 ---
