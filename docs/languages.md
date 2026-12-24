@@ -38,7 +38,9 @@ For step 3, the model decides whether it knows the code.
 | `bn-IN` | `bn` | none | no |
 | `mwr` | `mwr` | none | no |
 
-For a tag without presets, set [`instruct`](voices.md#voice-design) to describe the speaker.
+OmniVoice does not support `mwr`: the code is not in its [language list](https://github.com/k2-fsa/OmniVoice/blob/master/docs/languages.md). The model then synthesizes without a language.
+
+For a tag without presets ([issue #8](https://github.com/OpenVoiceOS/ovos-tts-plugin-omnivoice/issues/8)), set [`instruct`](voices.md#voice-design) to describe the speaker.
 
 ## The plugin map
 

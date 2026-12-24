@@ -36,7 +36,7 @@ It is also the `voice` parameter of a request to the [TTS server](server.md).
 | `auto` | none |
 
 The presets exist for the language tags in the [plugin map](languages.md#the-plugin-map).
-For another tag, such as `de-DE`, `female` and `male` give the auto voice.
+For another tag, such as `de-DE`, `female` and `male` give the auto voice ([issue #8](https://github.com/OpenVoiceOS/ovos-tts-plugin-omnivoice/issues/8)).
 The `instruct` key works with every tag.
 
 The preset table is `OmniVoiceTTSConfig`:

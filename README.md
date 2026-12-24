@@ -10,6 +10,7 @@ see: docs/index.md
 
 This [OpenVoiceOS](https://openvoiceos.org) TTS plugin turns text into speech with [OmniVoice](https://github.com/k2-fsa/OmniVoice).
 OmniVoice is a zero-shot text-to-speech model from the k2-fsa team.
+The pre-trained model `k2-fsa/OmniVoice` is under CC-BY-NC, which does not permit commercial use (see [License](#license)).
 Its [package description](https://pypi.org/project/omnivoice/) states that it supports more than 600 languages.
 
 OmniVoice has no fixed list of speakers. The plugin selects a voice in one of three ways:
@@ -94,7 +95,7 @@ Keys that the OVOS base class reads:
 A request from a bus message uses the language of its session, not `lang`.
 
 The `female` and `male` presets work only for the language tags in the [plugin map](docs/languages.md#the-plugin-map).
-`fr-FR` and `pt-PT` are not in the map, so these presets give the auto voice there.
+`fr-FR` and `pt-PT` are not in the map, so these presets give the auto voice there ([issue #8](https://github.com/OpenVoiceOS/ovos-tts-plugin-omnivoice/issues/8)).
 Set `instruct` to `female` or `male` for those tags.
 
 ## Example
@@ -127,5 +128,5 @@ Zhu et al., "OmniVoice: Towards Omnilingual Zero-Shot Text-to-Speech with Diffus
 ## License
 
 The plugin is [Apache-2.0](LICENSE).
-The k2-fsa team distributes the OmniVoice model under its own license.
-Read that license in the [upstream repository](https://github.com/k2-fsa/OmniVoice) before you use the model.
+The k2-fsa team licenses the code of OmniVoice under Apache-2.0, and the pre-trained model `k2-fsa/OmniVoice` under CC-BY-NC, which does not permit commercial use.
+The [model card](https://huggingface.co/k2-fsa/OmniVoice) states both licenses.
