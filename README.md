@@ -1,186 +1,132 @@
 # ovos-tts-plugin-omnivoice
 
-TTS plugin for [OpenVoiceOS](https://openvoiceos.org) wrapping
-[**OmniVoice**](https://github.com/k2-fsa/OmniVoice), a massively-multilingual
-(**600+ language**) zero-shot text-to-speech model from the k2-fsa / sherpa /
-icefall team, built on a diffusion language-model architecture.
+<!-- agent-hint
+covers: what the plugin does, install, configuration keys, one Python example
+source: ovos_tts_plugin_omnivoice/__init__.py, ovos_tts_plugin_omnivoice/languages.py, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-OmniVoice has no fixed speaker catalogue. It produces a voice in one of three
-modes, all wired through this plugin:
+This [OpenVoiceOS](https://openvoiceos.org) TTS plugin turns text into speech with [OmniVoice](https://github.com/k2-fsa/OmniVoice).
+OmniVoice is a zero-shot text-to-speech model from the k2-fsa team.
+The pre-trained model `k2-fsa/OmniVoice` is under CC-BY-NC, which does not permit commercial use (see [License](#license)).
+Its [package description](https://pypi.org/project/omnivoice/) states that it supports more than 600 languages.
 
-| Mode | How | Plugin config |
-|------|-----|---------------|
-| **Auto** | model picks a speaker | `voice: "auto"` (default) |
-| **Voice design** | describe the voice in free text | `voice: "female"`/`"male"`, or `instruct: "..."` |
-| **Voice cloning** | clone a short reference clip | `ref_audio` (+ optional `ref_text`) |
+OmniVoice has no fixed list of speakers. The plugin selects a voice in one of three ways:
 
-## Languages
-
-OmniVoice supports **600+ languages**. This plugin ships explicit BCP-47 → model
-`language_id` mappings for the languages below. Any other tag falls back to its
-primary sub-tag, which the plugin passes straight to the model, so unmapped
-languages still work if the model knows them.
-
-| `lang` | `language_id` | Language |
-|--------|---------------|----------|
-| `en`, `en-US`, `en-GB` | `en` | English |
-| `es` | `es` | Spanish |
-| `fr` | `fr` | French |
-| `de` | `de` | German |
-| `it` | `it` | Italian |
-| `pt` | `pt` | Portuguese |
-| `ru` | `ru` | Russian |
-| `zh`, `zh-CN` | `zh` | Chinese |
-| `ja` | `ja` | Japanese |
-| `ko` | `ko` | Korean |
-| `hi` | `hi` | Hindi |
-| `tr` | `tr` | Turkish |
-| `fa` | `fa` | Persian |
-| `ur` | `ur` | Urdu |
-
-Set the OVOS `lang` (or per-request `lang`) to any of these tags. To reach one of
-the 600+ languages that isn't mapped here, pass its ISO code as the `lang`. The
-model accepts a language name (`"English"`) or code (`"en"`) directly.
-
-### Arabic varieties
-
-OmniVoice was trained on many Arabic varieties, so regional Arabic tags route to a
-distinct trained variety instead of collapsing to Modern Standard Arabic:
-
-| `lang` | `language_id` | Variety |
-|--------|---------------|---------|
-| `ar` | `arb` | Modern Standard Arabic |
-| `ar-SA` | `ars` | Najdi (Saudi) |
-| `ar-AE`, `ar-KW`, `ar-QA`, `ar-BH` | `afb` | Gulf |
-| `ar-MA` | `ary` | Moroccan / Darija |
-| `ar-EG` | `arz` | Egyptian |
-| `ar-TN` | `aeb` | Tunisian |
-| `ar-LY` | `ayl` | Libyan |
-| `ar-DZ` | `arq` | Algerian |
-| `ar-SD` | `apd` | Sudanese |
-| `ar-LB`, `ar-SY`, `ar-JO`, `ar-PS` | `apc` | Levantine |
-| `ar-IQ` | `acm` | Mesopotamian |
-| `ar-OM` | `acx` | Omani |
-| `ar-TD` | `shu` | Chadian |
-
-> **Voice design across languages:** OmniVoice's voice-design (`instruct`) mode is
-> trained mainly on English and Chinese. It generalizes to other languages but is
-> less stable than the **auto** voice or a **cloned** reference clip. For the most
-> stable output in other languages, prefer `voice: "auto"` or supply `ref_audio`.
+- **Auto.** The model selects a speaker. This is the default.
+- **Voice design.** A text, such as `female`, describes the speaker.
+- **Voice cloning.** A short audio clip gives the speaker.
 
 ## Install
 
-The OmniVoice runtime (PyTorch + the multi-GB `omnivoice` package) is a core
-dependency, so a plain install is enough to synthesize:
+PyPI has only pre-release versions of the package, so the command allows pre-releases:
 
 ```bash
-pip install ovos-tts-plugin-omnivoice
+uv pip install --prerelease=allow ovos-tts-plugin-omnivoice
 ```
 
-It runs on **CPU or GPU**. A GPU is optional and only makes synthesis faster; it is **not required**. The
-default install pulls PyPI's default torch build (CPU-capable). To target a
-specific accelerator, reinstall torch from the matching index:
+Run it in the environment that runs OpenVoiceOS, and restart OpenVoiceOS.
+
+- The install includes `omnivoice`, `torch` and `torchaudio`.
+- The plugin requires `ovos-plugin-manager` below 3.0.0.
+- The model `k2-fsa/OmniVoice` is several GB. It downloads the first time the plugin loads it.
+
+### CPU or GPU
+
+A GPU is optional. The plugin uses CUDA when `torch` reports it, and the CPU otherwise.
+
+On x86_64 Linux, the default `torch` wheels on PyPI include CUDA libraries of several GB.
+To select another build, install `torch` first from the PyTorch index, then install the plugin:
 
 ```bash
-# NVIDIA CUDA:
-pip install torch==2.8.0+cu128 torchaudio==2.8.0+cu128 \
-    --extra-index-url https://download.pytorch.org/whl/cu128
-# ...or AMD ROCm:
-pip install torch torchaudio --index-url https://download.pytorch.org/whl/rocm6.2
-# ...or a slim CPU-only build:
-pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+uv pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+uv pip install --prerelease=allow ovos-tts-plugin-omnivoice
 ```
 
-The plugin auto-detects the device (CUDA/ROCm if available, else CPU). Weights
-download automatically from `k2-fsa/OmniVoice` on the first synthesis.
+| Hardware | Index URL |
+|---|---|
+| CPU | `https://download.pytorch.org/whl/cpu` |
+| AMD GPU (ROCm) | `https://download.pytorch.org/whl/rocm6.2` |
+| NVIDIA GPU (CUDA 12.8) | `https://download.pytorch.org/whl/cu128` |
+
+If the `rocm6.2` index has no `torch` wheel for your Python version, use `https://download.pytorch.org/whl/rocm6.3`.
+
+If `torch` is installed, add `--reinstall-package torch --reinstall-package torchaudio` to the first command.
 
 ## Configuration
 
-`mycroft.conf`:
+Add this to `mycroft.conf`:
 
 ```json
 {
   "tts": {
     "module": "ovos-tts-plugin-omnivoice",
     "ovos-tts-plugin-omnivoice": {
-      "lang": "en",
-      "voice": "auto",
       "num_step": 32
     }
   }
 }
 ```
 
-Config keys:
+Keys of the plugin, all in the `tts.ovos-tts-plugin-omnivoice` block:
 
-| Key | Default | Meaning |
-|-----|---------|---------|
-| `lang` | session lang | BCP-47 tag, mapped to an OmniVoice `language_id` (tables above) |
-| `voice` | `auto` | `auto`, `female`, `male`, or a preset name |
-| `instruct` | none | free-text voice-design string (overrides `voice`) |
-| `ref_audio` | none | path to a 3 to 10 s reference clip → voice cloning mode |
-| `ref_text` | none | transcript of `ref_audio` (auto-transcribed if omitted) |
-| `device` | auto | `cuda:0`, `cpu`, `mps`, or `xpu`, auto-detected (CUDA if available, else CPU) |
-| `dtype` | auto | torch dtype, `float16` on CUDA, `float32` on CPU |
-| `num_step` | `32` | diffusion steps (16 = faster, 32 = higher quality) |
-| `speed` | none | speaking-rate factor (>1 faster, <1 slower) |
+| Key | Default | Effect |
+|---|---|---|
+| `model` | `k2-fsa/OmniVoice` | Model that the plugin loads. |
+| `device` | not set | Torch device. When not set, `cuda:0` if CUDA is available, else `cpu`. |
+| `dtype` | not set | Name of a torch dtype. When not set, `float16` on CUDA, else `float32`. |
+| `num_step` | `32` | Diffusion steps. `16` is faster. |
+| `speed` | not set | Speaking rate. More than 1.0 is faster, less than 1.0 is slower. |
+| `ref_audio` | not set | Path of a reference clip. Selects voice cloning. |
+| `ref_text` | not set | Transcript of `ref_audio`. |
+| `instruct` | not set | Voice design text. Replaces the `voice` preset. |
+| `lazy` | `true` | `true` loads the model at the first synthesis. `false` loads it when the plugin starts. |
 
-Example: clone a reference voice:
+Keys that the OVOS base class reads:
 
-```json
-{
-  "tts": {
-    "module": "ovos-tts-plugin-omnivoice",
-    "ovos-tts-plugin-omnivoice": {
-      "lang": "en",
-      "ref_audio": "/home/ovos/voices/ref.wav",
-      "ref_text": "Welcome to the voice assistant."
-    }
-  }
-}
+| Key | Default | Effect |
+|---|---|---|
+| `lang` | `lang` of the `tts` section, else the top-level `lang` | Language for a request that carries no language. |
+| `voice` | `default` | `female`, `male` or `auto`. Any other value gives the auto voice. |
+| `enable_cache` | `true` | `false` synthesizes each request, also a repeated one. |
+
+A request from a bus message uses the language of its session, not `lang`.
+
+The `female` and `male` presets work only for the language tags in the [plugin map](docs/languages.md#the-plugin-map).
+`fr-FR` and `pt-PT` are not in the map, so these presets give the auto voice there ([issue #8](https://github.com/OpenVoiceOS/ovos-tts-plugin-omnivoice/issues/8)).
+Set `instruct` to `female` or `male` for those tags.
+
+## Example
+
+```python
+from ovos_tts_plugin_omnivoice import OmniVoiceTTS
+
+tts = OmniVoiceTTS(config={"lang": "ar-SA"})
+tts.get_tts("مرحبا", "hello.wav")
 ```
 
-## Serve it via ovos-tts-server
+`get_tts` writes a WAV file and returns `("hello.wav", None)`.
+The plugin gives no phoneme timing.
 
-Install the server alongside this plugin, then point it at the module:
+## Documentation
 
-```bash
-pip install ovos-tts-server ovos-tts-plugin-omnivoice
+| Page | What you get there |
+|---|---|
+| [Voices](docs/voices.md) | Auto voice, voice design, voice cloning and the audio cache. |
+| [Languages](docs/languages.md) | How a language tag selects an OmniVoice language or variety. |
+| [TTS server](docs/server.md) | The plugin behind an HTTP API. |
+| [Docker](docs/docker.md) | The container images, on CPU or AMD GPU. |
+| [OVOS technical manual: TTS plugins](https://openvoiceos.github.io/beta-technical-manual/tts-plugins/) | How this plugin compares with the other OVOS TTS plugins. |
 
-ovos-tts-server \
-    --engine ovos-tts-plugin-omnivoice \
-    --port 9666 \
-    --cache
-```
+## Credits
 
-Then request audio (the `lang` selects the language / variety):
-
-```bash
-# English
-curl -G "http://localhost:9666/synthesize/hello there" --data-urlencode "lang=en" -o en.wav
-
-# Modern Standard Arabic
-curl -G "http://localhost:9666/synthesize/مرحبا" --data-urlencode "lang=ar" -o msa.wav
-
-# Najdi (Saudi) Arabic
-curl -G "http://localhost:9666/synthesize/مرحبا" --data-urlencode "lang=ar-SA" -o najdi.wav
-```
-
-### Docker
-
-A batteries-included image runs the plugin as an `ovos-tts-server`:
-
-```bash
-docker run -p 9666:9666 -v omnivoice-cache:/home/ovos/.cache \
-  ghcr.io/openvoiceos/ovos-tts-plugin-omnivoice:latest
-```
-
-The image is built and pushed to GHCR on every push to `dev`/`master`. See
-[docs/docker.md](docs/docker.md) for configuration and the bundled
-`docker-compose.yml`.
+The k2-fsa team makes [OmniVoice](https://github.com/k2-fsa/OmniVoice).
+Zhu et al., "OmniVoice: Towards Omnilingual Zero-Shot Text-to-Speech with Diffusion Language Models", [arXiv:2604.00688](https://arxiv.org/abs/2604.00688).
 
 ## License
 
-Apache-2.0. The k2-fsa team distributes OmniVoice itself under its own
-license. See the [upstream repository](https://github.com/k2-fsa/OmniVoice).
-</content>
+The plugin is [Apache-2.0](LICENSE).
+The k2-fsa team licenses the code of OmniVoice under Apache-2.0, and the pre-trained model `k2-fsa/OmniVoice` under CC-BY-NC, which does not permit commercial use.
+The [model card](https://huggingface.co/k2-fsa/OmniVoice) states both licenses.
